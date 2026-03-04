@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>🎮 Nakli Trading - Mobile</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43);
+      color: #e0f0e0;
+      min-height: 100vh;
+      padding: 12px;
+      line-height: 1.4;
+    }
+    h1 {
+      font-size: clamp(1.6rem, 5vw, 2.2rem);
+      text-align: center;
+      color: #00ff99;
+      margin: 10px 0 8px;
+    }
+    .container { max-width: 100%; margin: 0 auto; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .card {
+      background: rgba(0,255,140,0.08);
+      border: 1px solid #00ff99;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      font-size: 0.95rem;
+    }
+    .card strong { display: block; font-size: 1.1rem; margin-bottom: 4px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: rgba(0,0,0,0.4);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 0.9rem;
+      margin: 15px 0;
+    }
+    th, td { padding: 10px 8px; text-align: left; }
+    th { background: #00cc77; color: #000; font-size: 0.95rem; }
+    .change-up { color: #00ff99; font-weight: bold; }
+    .change-down { color: #ff6666; font-weight: bold; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 15px 0;
+    }
+    select, input[type="number"], button {
+      padding: 12px;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: none;
+      min-width: 100px;
+      touch-action: manipulation;
+    }
+    select, input { background: rgba(255,255,255,0.12); color: white; flex: 1; }
+    button {
+      background: #00cc77;
+      color: black;
+      font-weight: bold;
+      cursor: pointer;
+      flex: 1 1 80px;
+      min-height: 48px; /* better tap target */
+    }
+    button.sell { background: #ff5555; color: white; }
+    button:hover, button:active { opacity: 0.9; }
+    #news {
+      padding: 12px;
+      background: rgba(255,220,80,0.15);
+      border-radius: 10px;
+      margin: 12px 0;
+      font-style: italic;
+      color: #ffdd88;
+      border-left: 4px solid #ffdd88;
+      font-size: 0.95rem;
+    }
+    .chart-container {
+      background: rgba(0,0,0,0.4);
+      padding: 12px;
+      border-radius: 10px;
+      margin: 20px auto;
+      max-width: 100%;
+    }
+    #priceChart {
+      width: 100% !important;
+      height: 280px !important; /* good mobile height */
+    }
+    .portfolio-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin: 10px 0;
+    }
+    .holding {
+      background: rgba(0,255,140,0.1);
+      border: 1px solid #00ff99;
+      border-radius: 8px;
+      padding: 10px 14px;
+      min-width: 140px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    /* Larger screens get a bit more space */
+    @media (min-width: 600px) {
+      body { padding: 20px; }
+      .chart-container { max-width: 700px; }
+      #priceChart { height: 380px !important; }
+      table { font-size: 1rem; }
+      .controls { gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🎮 Nakli Paise Trading</h1>
+  <p style="text-align:center; color:#ccc; font-size:0.9rem; margin-bottom:12px;">
+    Fake Indian Market • Phone pe khelo • ₹1,00,000 nakli paise
+  </p>
+
+  <div class="stats">
+    <div class="card"><strong>Cash</strong> <span id="cash">₹1,00,000</span></div>
+    <div class="card"><strong>Portfolio</strong> <span id="portfolioValue">₹1,00,000</span></div>
+    <div class="card"><strong>Day</strong> <span id="day">1</span></div>
+    <div class="card"><strong>Today P/L</strong> <span id="plToday">₹0</span></div>
+  </div>
+
+  <div id="news">Welcome bhai! Stock choose karo → Buy/Sell → Next Day pe Ludo jaisa random move! 📱🚀</div>
+
+  <table id="marketTable">
+    <thead>
+      <tr>
+        <th>Symbol</th>
+        <th>Price ₹</th>
+        <th>Change</th>
+        <th>Own</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div class="controls">
+    <select id="symbol">
+      <option value="">Stock चुनो</option>
+    </select>
+    <input type="number" id="quantity" placeholder="Qty" min="1" value="10"/>
+    <button onclick="buyStock()">BUY</button>
+    <button class="sell" onclick="sellStock()">SELL</button>
+    <button onclick="nextDay()">Next Day 🎲</button>
+    <button onclick="resetGame()">Reset</button>
+  </div>
+
+  <h3 style="text-align:center; margin:15px 0 8px; color:#00ff99;">Your Holdings</h3>
+  <div class="portfolio-list" id="portfolioList"></div>
+
+  <div class="chart-container">
+    <h3 style="text-align:center; color:#00ff99; margin-bottom:8px;">📈 Price Chart</h3>
+    <p id="chartTitle" style="text-align:center; color:#aaa; font-size:0.9rem;">Stock select karo chart dekhne ke liye</p>
+    <canvas id="priceChart"></canvas>
+  </div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────── DATA
+const stocks = [
+  { symbol: "RELIANCE", name: "Reliance", price: 1358, owned: 0, history: [] },
+  { symbol: "TCS",      name: "TCS",      price: 2613, owned: 0, history: [] },
+  { symbol: "HDFCBANK", name: "HDFC",     price: 879,  owned: 0, history: [] },
+  { symbol: "INFY",     name: "Infosys",  price: 1289, owned: 0, history: [] },
+  { symbol: "ICICIBANK",name: "ICICI",    price: 1374, owned: 0, history: [] },
+  { symbol: "BHARTIARTL",name: "Airtel",  price: 1873, owned: 0, history: [] },
+  { symbol: "HINDUNILVR",name: "HUL",     price: 2320, owned: 0, history: [] },
+  { symbol: "SBIN",     name: "SBI",      price: 1190, owned: 0, history: [] }
+];
+
+let cash = 100000;
+let day = 1;
+const brokerage = 20;
+let prevPortfolio = 100000;
+let chart = null;
+
+stocks.forEach(s => s.history = [s.price]);
+
+const tbody = document.querySelector("#marketTable tbody");
+const els = {
+  cash: document.getElementById("cash"),
+  pv: document.getElementById("portfolioValue"),
+  day: document.getElementById("day"),
+  pl: document.getElementById("plToday"),
+  news: document.getElementById("news"),
+  qty: document.getElementById("quantity"),
+  sym: document.getElementById("symbol"),
+  chartTitle: document.getElementById("chartTitle"),
+  portfolio: document.getElementById("portfolioList")
+};
+
+stocks.forEach(s => {
+  const opt = document.createElement("option");
+  opt.value = s.symbol;
+  opt.textContent = s.symbol;
+  els.sym.appendChild(opt);
+});
+
+// ──────────────────────────────────────────────── CHART (Responsive)
+function initChart() {
+  chart = new Chart(document.getElementById('priceChart'), {
+    type: 'line',
+    data: { labels: [], datasets: [{ label: 'Price ₹', data: [], borderColor: '#00ff99', backgroundColor: 'rgba(0,255,153,0.1)', tension: 0.3 }] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#ddd', font: { size: 13 } } } },
+      scales: {
+        y: { ticks: { color: '#ccc' }, grid: { color: 'rgba(255,255,255,0.08)' } },
+        x: { ticks: { color: '#ccc' }, grid: { color: 'rgba(255,255,255,0.08)' } }
+      }
+    }
+  });
+}
+
+function updateChart() {
+  const sym = els.sym.value;
+  const stock = stocks.find(s => s.symbol === sym);
+  if (!stock) {
+    els.chartTitle.textContent = "Stock चुनो chart देखने के लिए";
+    return;
+  }
+  els.chartTitle.textContent = `${stock.symbol} - ${stock.name}`;
+  chart.data.labels = stock.history.map((_,i) => `D${i+1}`);
+  chart.data.datasets[0].data = stock.history;
+  chart.data.datasets[0].label = `${sym} ₹`;
+  chart.update();
+}
+
+// ──────────────────────────────────────────────── UI
+function getPortfolioValue() {
+  return cash + stocks.reduce((sum, s) => sum + s.owned * s.price, 0);
+}
+
+function updateUI() {
+  tbody.innerHTML = "";
+  let total = cash;
+
+  stocks.forEach(s => {
+    const row = document.createElement("tr");
+    let ch = "—";
+    if (s.history.length > 1) {
+      const diff = ((s.price - s.history[s.history.length-2]) / s.history[s.history.length-2] * 100).toFixed(1);
+      ch = `<span class="${diff >= 0 ? 'change-up' : 'change-down'}">${diff >= 0 ? '+' : ''}${diff}%</span>`;
+    }
+    row.innerHTML = `<td>${s.symbol}</td><td>₹${s.price.toLocaleString('en-IN')}</td><td>${ch}</td><td>${s.owned}</td>`;
+    tbody.appendChild(row);
+    total += s.owned * s.price;
+  });
+
+  const pv = Math.round(total);
+  els.cash.textContent = `₹${cash.toLocaleString('en-IN')}`;
+  els.pv.textContent   = `₹${pv.toLocaleString('en-IN')}`;
+  els.day.textContent  = day;
+
+  const pl = pv - prevPortfolio;
+  els.pl.textContent = (pl >= 0 ? '+' : '') + `₹${Math.abs(pl).toLocaleString('en-IN')}`;
+  els.pl.style.color = pl >= 0 ? '#00ff99' : '#ff6666';
+  prevPortfolio = pv;
+
+  // Portfolio holdings
+  els.portfolio.innerHTML = "";
+  let has = false;
+  stocks.forEach(s => {
+    if (s.owned > 0) {
+      has = true;
+      const div = document.createElement("div");
+      div.className = "holding";
+      div.innerHTML = `<strong>${s.symbol}</strong><br>×${s.owned} = ₹${(s.owned * s.price).toLocaleString('en-IN')}`;
+      els.portfolio.appendChild(div);
+    }
+  });
+  if (!has) els.portfolio.innerHTML = '<div style="color:#888;text-align:center;">कोई share नहीं है अभी</div>';
+}
+
+// ──────────────────────────────────────────────── ACTIONS
+function buyStock() {
+  const sym = els.sym.value;
+  const qty = parseInt(els.qty.value) || 0;
+  if (!sym || qty < 1) return alert("Stock और quantity डालो");
+  const stock = stocks.find(s => s.symbol === sym);
+  const cost = Math.round(stock.price * qty + brokerage);
+  if (cash < cost) return alert("पैसे कम हैं!");
+  cash -= cost;
+  stock.owned += qty;
+  els.news.textContent = `Bought ${qty} ${sym} @ ₹${stock.price}`;
+  updateUI(); updateChart();
+}
+
+function sellStock() {
+  const sym = els.sym.value;
+  const qty = parseInt(els.qty.value) || 0;
+  if (!sym || qty < 1) return alert("Stock और quantity डालो");
+  const stock = stocks.find(s => s.symbol === sym);
+  if (stock.owned < qty) return alert(`सिर्फ ${stock.owned} shares हैं`);
+  const get = Math.round(stock.price * qty - brokerage);
+  cash += get;
+  stock.owned -= qty;
+  els.news.textContent = `Sold ${qty} ${sym} @ ₹${stock.price}`;
+  updateUI(); updateChart();
+}
+
+function nextDay() {
+  day++;
+  els.news.textContent = "🎲 Market rolling...";
+
+  stocks.forEach(s => {
+    let chg = 0;
+    const rolls = Math.floor(Math.random() * 4) + 1;
+    for (let i = 0; i < rolls; i++) chg += (Math.random() - 0.5) * 0.05;
+    if (Math.random() < 0.35) chg += (Math.random() - 0.5) * 0.30;
+    s.price = Math.max(80, Math.round(s.price * (1 + chg)));
+    s.history.push(s.price);
+    if (s.history.length > 25) s.history.shift();
+  });
+
+  const msgs = ["Sensex up!", "IT crash!", "Reliance boom!", "Banking down", "Flat market", "Big news!"];
+  els.news.textContent = msgs[Math.floor(Math.random() * msgs.length)];
+
+  updateUI(); updateChart();
+}
+
+function resetGame() {
+  if (!confirm("Game reset karna hai?")) return;
+  cash = 100000; day = 1; prevPortfolio = 100000;
+  const base = [1358,2613,879,1289,1374,1873,2320,1190];
+  stocks.forEach((s,i) => { s.owned=0; s.price=base[i]; s.history=[s.price]; });
+  els.news.textContent = "Game reset! नया खेल शुरू!";
+  updateUI(); updateChart();
+}
+
+// ──────────────────────────────────────────────── START
+els.sym.addEventListener('change', updateChart);
+initChart();
+updateUI();
+updateChart();
+
+</script>
+</body>
+</html>
